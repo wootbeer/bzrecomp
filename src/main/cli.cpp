@@ -73,6 +73,18 @@ namespace {
     }
 
     void show(const std::string& title, const std::string& text, bool error) {
+#ifdef _WIN32
+        // The Release build has no console of its own: print to the one it
+        // was started from, if any, else show a message box.
+        if (AttachConsole(ATTACH_PARENT_PROCESS)) {
+            FILE* out = nullptr;
+            if (freopen_s(&out, "CONOUT$", "w", stdout) == 0 && out != nullptr) {
+                fprintf(out, "\n%s\n", text.c_str());
+                fflush(out);
+                return;
+            }
+        }
+#endif
         fprintf(error ? stderr : stdout, "%s\n", text.c_str());
         fflush(error ? stderr : stdout);
         SDL_ShowSimpleMessageBox(error ? SDL_MESSAGEBOX_ERROR : SDL_MESSAGEBOX_INFORMATION,
@@ -166,14 +178,29 @@ namespace {
         for (const std::string& config_id : config_ids) {
             const recomp::config::Config& config = recompui::config::get_config(config_id);
             out += "\n" + config.name + ":\n";
+            std::vector<std::string> switches;
             for (const auto& option : config.get_config_schema().options) {
                 if (option.hidden) {
                     continue;
                 }
                 auto it = alias_of.find(option.id);
                 const std::string flag = "--" + dashed(it != alias_of.end() ? it->second : option.id);
-                const std::string label = option.name.empty() ? "Manual Framerate" : option.name;
-                out += "  " + flag + " " + values_text(option) + "   (" + label + ")\n";
+                if (option.type == recomp::config::ConfigOptionType::Bool) {
+                    switches.push_back(flag);
+                    continue;
+                }
+                out += "  " + flag + " " + values_text(option) + "\n";
+            }
+            if (!switches.empty()) {
+                std::string line = "  on/off:";
+                for (const std::string& flag : switches) {
+                    if (line.size() + flag.size() + 1 > 76) {
+                        out += line + "\n";
+                        line = "   ";
+                    }
+                    line += " " + flag;
+                }
+                out += line + "\n";
             }
         }
         return out;
@@ -316,10 +343,43 @@ bool bz::cli::apply(int argc, char** argv, std::vector<std::string>& out_args) {
         }
     };
 
+    // argv[at] (after the = when inline) is the ROM's path.
+    auto use_rom = [&](int at, bool inline_value, const std::string& value) {
+        std::filesystem::path path = value;
+#ifdef _WIN32
+        if (wargv != nullptr && at < wargc) {
+            std::wstring w = wargv[at];
+            if (const size_t eq = w.find(L'='); inline_value && eq != std::wstring::npos) {
+                w = w.substr(eq + 1);
+            }
+            path = w;
+        }
+#else
+        (void)at;
+        (void)inline_value;
+#endif
+        switch (recomp::select_rom(path, game_id)) {
+        case recomp::RomValidationError::Good:
+            break;
+        case recomp::RomValidationError::FailedToOpen:
+            errors.push_back("Couldn't open the ROM: " + value);
+            break;
+        case recomp::RomValidationError::IncorrectVersion:
+            errors.push_back("That's a different version of Battlezone: Rise of the Black Dogs. The USA version is needed.");
+            break;
+        default:
+            errors.push_back("That's not a Battlezone: Rise of the Black Dogs (USA) ROM: " + value);
+            break;
+        }
+    };
+
+    bool framerate_given = false, framerate_limit_given = false;
+
     for (int i = 1; i < argc; i++) {
         const std::string arg = argv[i];
         if (arg.rfind("--", 0) != 0) {
-            errors.push_back("Not an option: " + arg);
+            // A file on its own: a ROM dropped onto the game, or "Open with".
+            use_rom(i, false, arg);
             continue;
         }
         std::string name = arg.substr(2), value;
@@ -365,32 +425,7 @@ bool bz::cli::apply(int argc, char** argv, std::vector<std::string>& out_args) {
                 errors.push_back("--rom needs a file: --rom \"path to the ROM\"");
                 continue;
             }
-            std::filesystem::path path = value;
-#ifdef _WIN32
-            if (wargv != nullptr && at < wargc) {
-                std::wstring w = wargv[at];
-                if (const size_t eq = w.find(L'='); inline_value && eq != std::wstring::npos) {
-                    w = w.substr(eq + 1);
-                }
-                path = w;
-            }
-#else
-            (void)at;
-            (void)inline_value;
-#endif
-            switch (recomp::select_rom(path, game_id)) {
-            case recomp::RomValidationError::Good:
-                break;
-            case recomp::RomValidationError::FailedToOpen:
-                errors.push_back("Couldn't open the ROM: " + value);
-                break;
-            case recomp::RomValidationError::IncorrectVersion:
-                errors.push_back("That's a different version of Battlezone: Rise of the Black Dogs. The USA version is needed.");
-                break;
-            default:
-                errors.push_back("That's not a Battlezone: Rise of the Black Dogs (USA) ROM: " + value);
-                break;
-            }
+            use_rom(at, inline_value, value);
             continue;
         }
         if (key == "fullscreen" || key == "windowed") {
@@ -436,6 +471,8 @@ bool bz::cli::apply(int argc, char** argv, std::vector<std::string>& out_args) {
         std::string error;
         if (parse_value(*found.option, name, value, parsed, error)) {
             set(found, parsed);
+            framerate_given |= found.option->id == recompui::config::graphics::options::rr_option;
+            framerate_limit_given |= found.option->id == recompui::config::graphics::options::rr_manual_value;
         }
         else {
             errors.push_back(error);
@@ -458,6 +495,10 @@ bool bz::cli::apply(int argc, char** argv, std::vector<std::string>& out_args) {
         return false;
     }
 
+    // A limit means nothing unless Framerate is Manual.
+    if (framerate_limit_given && !framerate_given) {
+        set(find_setting("framerate"), (uint32_t)ultramodern::renderer::RefreshRate::Manual);
+    }
     if (graphics) {
         apply_graphics();
     }

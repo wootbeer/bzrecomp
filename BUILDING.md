@@ -49,6 +49,8 @@ cmake --build --preset windows-release
 ```
 
 For a release zip: `.\tools\package-windows.ps1 -Version 0.1.0`.
+Before a release, set `version_string` in `src/main/main.cpp` to the new
+version (the About tab shows it).
 
 ## 2. Install dependencies
 

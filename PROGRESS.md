@@ -176,6 +176,12 @@ leave the game's own behaviour, look and balance alone.
   box too, since the Windows Release build has no console). Graphics changes
   go to `ultramodern::renderer::set_graphics_config` as the tab's own apply
   does. A mistake shows what was wrong and quits.
+- **About tab** (`src/main/about.cpp`): a recompui custom tab (`create_tab`)
+  with the version from `main.cpp`, the author with a button that opens
+  their GitHub (`SDL_OpenURL`) and the README's credits. A bare file on the
+  command line (a ROM dropped onto the exe) is taken as `--rom`;
+  `--framerate-limit` alone also sets Framerate to Manual; on Windows,
+  `--help` prints to the terminal it was started from, if any.
 - **Ground at higher refresh rates.** The main ground builder's grid is now
   built around a fixed anchor instead of the camera (`bz_terrain_begin_anchored`
   in `src/game/terrain_precision.cpp`), so a grid point keeps the same vertex

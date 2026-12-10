@@ -6,6 +6,7 @@
 - Command line options for almost every setting, the cheats and the hacks (`--help` lists them)  
 - `--play` to skip the launcher and start the game, `--rom` to pick the ROM  
 - About tab in the settings with the credits and a link to my GitHub  
+- Drop the ROM onto the game's exe to select it  
 ### Changed  
 - New installs keep their settings and saves in the game's folder (portable). Existing settings are left where they are  
   

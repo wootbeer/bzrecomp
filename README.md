@@ -12,6 +12,19 @@ included.** You need your own dump of the game to build or play this.
 
 Made the same way as my [BattleTanx: Global Assault](https://github.com/wootbeer/btgarecomp) port.  
   
+## Features  
+- Widescreen (Aspect Ratio: Expand) and any resolution  
+- Smooth high framerates (Framerate: Display or Manual)  
+- Screen filters (CRT, Scanlines, LCD), with a Menus Only option  
+- Bloom, without making the HUD glow  
+- Sharp or smooth textures and HUD  
+- Cheats tab (the game's own codes) and Hacks tab (GameShark codes)  
+- Local multiplayer for up to 4 players  
+- Controller Pak saves and Rumble Pak support  
+- Remappable controls, keyboard and gamepad  
+- Portable by default, and command-line options for almost every setting  
+- Windows, Linux and Steam Deck  
+  
 ## Game Files  
 You need your own data files Battlezone - Rise of the Black Dogs (USA)  
 SHA-1:  
@@ -26,7 +39,9 @@ Almost every setting can be given on the command line (or in a shortcut, or in S
 
 - `--play` skips the launcher and starts the game  
 - `--rom "path to the ROM"` uses that ROM, like Select ROM in the launcher  
+- Dropping the ROM onto the game's exe does the same  
 - `--fullscreen` or `--windowed`  
+- `--framerate-limit 120` sets a manual framerate limit  
 - Any setting: `--setting value`, for example `--screen-filter crt`, `--bloom high`, `--aspect-ratio original`, `--resolution original2x`, `--volume 50`  
 - On/off settings (and the cheats and hacks): `--infinite-ammo`, `--infinite-ammo off` or `--no-infinite-ammo`  
 
@@ -62,6 +77,8 @@ Else:
   function analysis in `tools/`
 - The CRT filter is based on Timothy Lottes' CRT shader, and the LCD filter on
   LCD3x by Gigaherz (both public domain)
+- The [Exo 2](https://github.com/googlefonts/Exo-2.0) font by the Exo 2 Project
+  Authors (SIL Open Font License)
 
 ## License  
 The project's own code is GPL-3.0; see [COPYING](COPYING). The game itself remains
