@@ -72,11 +72,12 @@ void register_bz_overlays();
 
 namespace bz {
     void apply_theme(); // theme.cpp
+    void add_about_tab(const std::string& program_name, const std::string& version); // about.cpp
 }
 
 static const std::string program_name = "Battlezone: Rise of the Black Dogs Recompiled";
 static const std::u8string program_id = u8"bzrecomp";
-static const std::string version_string = "0.1.0";
+static const std::string version_string = "0.1.3";
 
 template <typename... Ts>
 [[noreturn]] static void exit_error(const char* fmt, Ts... args) {
@@ -495,6 +496,7 @@ int main(int argc, char** argv) {
     recompui::config::create_sound_tab();
     recompui::config::create_mods_tab();
     bz::cheats::add_cheats_tabs();
+    bz::add_about_tab(program_name, version_string + " Beta");
     recompui::config::finalize();
 
     // The command line (--help lists it). Read after the settings load, so
