@@ -9,6 +9,8 @@
 - Drop the ROM onto the game's exe to select it  
 ### Changed  
 - New installs keep their settings and saves in the game's folder (portable). Existing settings are left where they are  
+### Fixed  
+- The game no longer closes on launch with DS4Windows running and a PlayStation controller connected  
   
 ## [0.1.2 Beta] - 2026-11-10  
   
