@@ -1,6 +1,6 @@
 # Changelog  
   
-## [Unreleased]  
+## [0.1.3 Beta] - 2026-12-11  
   
 ### Added  
 - Command line options for almost every setting, the cheats and the hacks (`--help` lists them)  
