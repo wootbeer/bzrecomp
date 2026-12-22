@@ -37,7 +37,13 @@ From a terminal instead: `gradlew assembleDebug` in `android/` (the APK lands in
 `app/build/outputs/apk/debug/`). `gradlew assembleRelease` makes a release APK, signed when
 `android/keystore.properties` exists (see `keystore.properties.example`).
 
-Requirements: Android 9 or newer (API 28), 64-bit ARM, Vulkan.
+Requirements: Android 9 or newer (API 28), 64-bit ARM, Vulkan with descriptor indexing (RT64's game
+shaders declare texture arrays of 8192). Older Mali GPUs such as the Mali-G52 lack it: the game then
+says so once instead of showing a silent black screen.
+
+GPU fixes from the owner's other ports are in the plume patches (`lib-patches/rt64/src/contrib/plume/`):
+shaders without non-uniform indexing for Mali GPUs (0010), and skipping pipelines a driver failed to
+make, which crashed the Galaxy S24 Ultra's Adreno driver at start (0008, 0009).
 
 On first launch the app asks for the ROM (system file picker; .z64, .v64 or .n64). It's
 validated like on desktop and copied into the app's private storage, which is excluded

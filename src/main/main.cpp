@@ -41,6 +41,7 @@
 #include "recompui/renderer.h"
 #include "recompui/config.h"
 #include "rt64_screen_filter.h"
+#include "render/rt64_device_summary.h"
 #include "util/file.h"
 
 #include "recompinput/input_state.h"
@@ -255,6 +256,20 @@ static void update_gfx(void*) {
     RT64::setScreenFilter(filter_off ? RT64::ScreenFilter::None : static_cast<RT64::ScreenFilter>(bz::config::get_screen_filter()));
     bz::set_texture_filters(bz::config::get_sharp_textures(), bz::config::get_sharp_hud());
     RT64::setBloom(static_cast<RT64::Bloom>(bz::config::get_bloom()));
+
+    // A GPU without descriptor indexing whose driver refused every game shader
+    // (older Mali GPUs such as the Mali-G52) shows nothing in play: say why
+    // once, instead of a silent black screen. From the owner's Sin and
+    // Punishment port (its issue 17); lib-patches/rt64/0023 reports it.
+    static bool unsupported_gpu_told = false;
+    if (!unsupported_gpu_told && RT64::getUbershadersFailed() && !RT64::getDeviceDescriptorIndexing()) {
+        unsupported_gpu_told = true;
+        const std::string message = std::string("Your GPU (") + RT64::getDeviceSummary() + ") lacks a Vulkan feature "
+            "the game's renderer needs (descriptor indexing), so the game can't draw on this device: you'll hear "
+            "it, but the screen stays black.\n\nOlder Mali GPUs, like the Mali-G52, are known to lack it.";
+        fprintf(stderr, "[bz] %s\n", message.c_str());
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, program_name.c_str(), message.c_str(), nullptr);
+    }
 }
 
 // --- Audio ----------------------------------------------------------------
