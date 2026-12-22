@@ -1,0 +1,21 @@
+Android: scroll bars a finger can grab (44dp instead of 12dp), and easier to see.
+
+diff --git a/recompui/src/data/base_rcss.cpp b/recompui/src/data/base_rcss.cpp
+index fdbc97e..d19b9b9 100644
+--- a/recompui/src/data/base_rcss.cpp
++++ b/recompui/src/data/base_rcss.cpp
+@@ -110,6 +110,14 @@ const std::string &recompui::get_base_rcss() {
+         "}\n";
+ 
+     base_rcss = body_rcss + "\n" + base_rcss_end;
++#if defined(__ANDROID__)
++    // Touch screens: scroll bars wide enough to grab with a finger, and easier to see.
++    base_rcss +=
++        "scrollbarvertical, scrollbarvertical slidertrack, scrollbarvertical sliderbar { width: 44dp; }\n"
++        "scrollbarhorizontal, scrollbarhorizontal slidertrack, scrollbarhorizontal sliderbar { height: 44dp; }\n"
++        "scrollbarvertical slidertrack, scrollbarhorizontal slidertrack { opacity: 0.1; }\n"
++        "scrollbarvertical sliderbar, scrollbarhorizontal sliderbar { border-radius: 12dp; opacity: 0.3; }\n";
++#endif
+ 
+     return base_rcss;
+ }

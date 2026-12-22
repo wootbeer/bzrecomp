@@ -1,0 +1,32 @@
+Android: softer bloom.
+
+OLED phone and handheld screens show the bloom (0006) much stronger than a PC monitor:
+Low washed over things and High changed the look of whole levels, greens especially. On
+Android Low adds 0.1 and High 0.2 of the glow (0.6 and 1.2 on PC): half of the first
+try (0.25 and 0.5) was still far too strong on a Retroid Pocket 6, where the glow lifts
+the true blacks around green and red.
+
+diff --git a/src/render/rt64_vi_renderer.cpp b/src/render/rt64_vi_renderer.cpp
+index 0a06d10..a514a1b 100644
+--- a/src/render/rt64_vi_renderer.cpp
++++ b/src/render/rt64_vi_renderer.cpp
+@@ -44,10 +44,19 @@ namespace RT64 {
+     // How much of the glow is added, by setting.
+     static float bloomStrengthFor(Bloom bloom) {
+         switch (bloom) {
++#   if defined(__ANDROID__)
++        // Phone and handheld screens (OLED especially) show the glow much stronger: the PC's
++        // strengths washed whole areas of green and red over.
++        case Bloom::Low:
++            return 0.1f;
++        case Bloom::High:
++            return 0.2f;
++#   else
+         case Bloom::Low:
+             return 0.6f;
+         case Bloom::High:
+             return 1.2f;
++#   endif
+         case Bloom::Off:
+         default:
+             return 0.0f;

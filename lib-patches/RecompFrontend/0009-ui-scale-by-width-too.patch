@@ -1,0 +1,28 @@
+Menus no narrower than their tab bar: the UI scales by the window's width too where it's
+narrower than 16:9 (4:3 handhelds, 16:10 screens), so the settings' tabs don't overlap.
+
+diff --git a/recompui/src/base/ui_state.cpp b/recompui/src/base/ui_state.cpp
+index a4ec901..623b988 100644
+--- a/recompui/src/base/ui_state.cpp
++++ b/recompui/src/base/ui_state.cpp
+@@ -1,3 +1,4 @@
++#include <algorithm>
+ #ifdef _WIN32
+ #define WIN32_LEAN_AND_MEAN
+ #include <SDL_video.h>
+@@ -949,7 +950,14 @@ void draw_hook(plume::RenderCommandList* command_list, plume::RenderFramebuffer*
+         int height = swap_chain_framebuffer->getHeight();
+ 
+         // Scale the UI based on the window size with 1080 vertical resolution as the reference point.
+-        ui_state->context->SetDensityIndependentPixelRatio((height) / 1080.0f);
++        // PaxDino: and never narrower than the settings' tab bar needs (1920 at 1080; Android's
++        // has a Touch tab more), so on 4:3 and 16:10 screens the tabs don't run into each other.
++#if defined(__ANDROID__)
++        constexpr float min_ui_width = 2080.0f;
++#else
++        constexpr float min_ui_width = 1920.0f;
++#endif
++        ui_state->context->SetDensityIndependentPixelRatio(std::min((height) / 1080.0f, (width) / min_ui_width));
+ 
+         ui_state->render_interface.start(command_list, width, height);
+ 

@@ -294,6 +294,11 @@ namespace {
 }
 
 void bz::cli::make_portable_by_default() {
+#if defined(__ANDROID__)
+    // Android keeps everything in the app's own storage either way
+    // (lib-patches/RecompFrontend/0003).
+    return;
+#endif
     std::error_code ec;
     if (std::filesystem::exists("portable.txt", ec)) {
         return;

@@ -238,6 +238,7 @@ leave the game's own behaviour, look and balance alone.
 
 ## Next
 
+- Android (started; android/README.md, android/PLAN.md): builds, not yet tried on a phone.
 - Play through more missions.
 - A bigger draw distance (docs/DRAW_DISTANCE_NOTES.md).
 - Frame pacing at higher framerates.

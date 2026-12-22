@@ -1,0 +1,220 @@
+Android: keep compiled pipelines between runs (warecomp).
+
+plume passed no pipeline cache, so every start compiled the shader library's pipelines and the
+game's saved ones again: slow to start on older phones (a Moto G60 took a long time). On
+Android a VkPipelineCache is now made from rt64-pipeline-cache.bin in the working folder (the
+app's storage), used for every compute and graphics pipeline, and saved from a thread every few
+seconds after new pipelines (apps are often killed rather than closed), whole to a temporary file
+then renamed. Data from another GPU or driver (header vendor, device or cache UUID differ) isn't
+passed to the driver. Desktop drivers keep their own caches: nothing changes there.
+
+--- a/plume_vulkan.h
++++ b/plume_vulkan.h
+@@ -9,7 +9,9 @@
+ 
+ #include "plume_render_interface.h"
+ 
++#include <atomic>
+ #include <mutex>
++#include <thread>
+ #include <set>
+ #include <unordered_map>
+ #include <unordered_set>
+@@ -428,6 +430,17 @@
+         // False on drivers without shaderSampledImageArrayNonUniformIndexing (Mali-G52): shaders then
+         // lose their NonUniform decorations (VulkanShader).
+         bool nonUniformSampledImageIndexing = true;
++        // Android: compiled pipelines kept between runs (rt64-pipeline-cache.bin in the working folder,
++        // the app's storage), so later starts skip compiling them again. Saved from a thread every few
++        // seconds after new pipelines, since apps are often killed rather than closed.
++        VkPipelineCache pipelineCache = VK_NULL_HANDLE;
++        std::atomic<bool> pipelineCacheDirty = false;
++        std::atomic<bool> pipelineCacheThreadRunning = false;
++        std::thread *pipelineCacheThread = nullptr;
++        std::mutex pipelineCacheSaveMutex;
++        void loadPipelineCache();
++        void savePipelineCache();
++        void notePipelineCreated();
+ 
+         VulkanDevice(VulkanInterface *renderInterface, const std::string &preferredDeviceName);
+         ~VulkanDevice() override;
+--- a/plume_vulkan.cpp
++++ b/plume_vulkan.cpp
+@@ -11,6 +11,10 @@
+ #include "plume_vulkan.h"
+ 
+ #include <algorithm>
++#include <string>
++#include <cstring>
++#include <cstdio>
++#include <chrono>
+ #include <atomic>
+ #include <cmath>
+ #include <climits>
+@@ -1448,7 +1452,10 @@
+         pipelineInfo.layout = pipelineLayout->vk;
+         pipelineInfo.stage = stageInfo;
+ 
+-        VkResult res = vkCreateComputePipelines(device->vk, VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &vk);
++        VkResult res = vkCreateComputePipelines(device->vk, device->pipelineCache, 1, &pipelineInfo, nullptr, &vk);
++        if (res == VK_SUCCESS) {
++            device->notePipelineCreated();
++        }
+         if (res != VK_SUCCESS) {
+             fprintf(stderr, "vkCreateComputePipelines failed with error code 0x%X.\n", res);
+             return;
+@@ -1707,7 +1714,10 @@
+         pipelineInfo.layout = pipelineLayout->vk;
+         pipelineInfo.renderPass = renderPass;
+ 
+-        VkResult res = vkCreateGraphicsPipelines(device->vk, VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &vk);
++        VkResult res = vkCreateGraphicsPipelines(device->vk, device->pipelineCache, 1, &pipelineInfo, nullptr, &vk);
++        if (res == VK_SUCCESS) {
++            device->notePipelineCreated();
++        }
+         if (res != VK_SUCCESS) {
+             fprintf(stderr, "vkCreateGraphicsPipelines failed with error code 0x%X.\n", res);
+             return;
+@@ -4347,6 +4357,7 @@
+         // on Android the swap chain is the system's Vulkan library's (Android 12, Adreno 618), and
+         // calling it jumped to address 0 at the first present (warecomp). Use it only if it's there.
+         capabilities.presentWait = presentWaitSupported && (vkGetDeviceProcAddr(vk, "vkWaitForPresentKHR") != nullptr);
++        loadPipelineCache();
+         if (presentWaitSupported && !capabilities.presentWait) {
+             fprintf(stderr, "Vulkan: present wait is listed but vkWaitForPresentKHR isn't available; not used.\n");
+         }
+@@ -4375,6 +4386,114 @@
+         }
+     }
+ 
++    // Android: the pipeline cache file (see VulkanDevice::pipelineCache).
++    static const char PipelineCacheFileName[] = "rt64-pipeline-cache.bin";
++
++    void VulkanDevice::loadPipelineCache() {
++#   if defined(__ANDROID__)
++        std::vector<uint8_t> data;
++        if (FILE *file = fopen(PipelineCacheFileName, "rb")) {
++            fseek(file, 0, SEEK_END);
++            const long size = ftell(file);
++            fseek(file, 0, SEEK_SET);
++            if ((size > 0) && (size < (256L << 20))) {
++                data.resize(size_t(size));
++                if (fread(data.data(), 1, data.size(), file) != data.size()) {
++                    data.clear();
++                }
++            }
++
++            fclose(file);
++        }
++
++        // Only data this GPU and driver made: the header's size, version, vendor, device and cache
++        // UUID must match. Drivers are meant to ignore other data, but an old one might not.
++        bool usable = false;
++        if (data.size() >= 32) {
++            uint32_t header[4];
++            memcpy(header, data.data(), sizeof(header));
++            usable = (header[0] >= 32) && (header[1] == VK_PIPELINE_CACHE_HEADER_VERSION_ONE) &&
++                (header[2] == physicalDeviceProperties.vendorID) && (header[3] == physicalDeviceProperties.deviceID) &&
++                (memcmp(data.data() + 16, physicalDeviceProperties.pipelineCacheUUID, VK_UUID_SIZE) == 0);
++        }
++
++        VkPipelineCacheCreateInfo cacheInfo = {};
++        cacheInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO;
++        cacheInfo.initialDataSize = usable ? data.size() : 0;
++        cacheInfo.pInitialData = usable ? data.data() : nullptr;
++        VkResult res = vkCreatePipelineCache(vk, &cacheInfo, nullptr, &pipelineCache);
++        if ((res != VK_SUCCESS) && usable) {
++            cacheInfo.initialDataSize = 0;
++            cacheInfo.pInitialData = nullptr;
++            res = vkCreatePipelineCache(vk, &cacheInfo, nullptr, &pipelineCache);
++        }
++
++        if (res != VK_SUCCESS) {
++            pipelineCache = VK_NULL_HANDLE;
++            fprintf(stderr, "Vulkan pipeline cache: couldn't be made (0x%X); pipelines are compiled at every start.\n", res);
++            return;
++        }
++
++        fprintf(stdout, "Vulkan pipeline cache: %s\n", usable ? "loaded from the last run" : (data.empty() ? "new" : "from another GPU or driver, started afresh"));
++
++        pipelineCacheThreadRunning = true;
++        pipelineCacheThread = new std::thread([this]() {
++            // Every few seconds, if pipelines were made since the last save.
++            while (pipelineCacheThreadRunning) {
++                for (int i = 0; (i < 50) && pipelineCacheThreadRunning; i++) {
++                    std::this_thread::sleep_for(std::chrono::milliseconds(100));
++                }
++
++                if (pipelineCacheDirty.exchange(false)) {
++                    savePipelineCache();
++                }
++            }
++        });
++#   endif
++    }
++
++    void VulkanDevice::savePipelineCache() {
++#   if defined(__ANDROID__)
++        if (pipelineCache == VK_NULL_HANDLE) {
++            return;
++        }
++
++        const std::unique_lock<std::mutex> saveLock(pipelineCacheSaveMutex);
++        size_t size = 0;
++        if ((vkGetPipelineCacheData(vk, pipelineCache, &size, nullptr) != VK_SUCCESS) || (size == 0)) {
++            return;
++        }
++
++        std::vector<uint8_t> data(size);
++        if (vkGetPipelineCacheData(vk, pipelineCache, &size, data.data()) != VK_SUCCESS) {
++            return;
++        }
++
++        // Written whole to a temporary file, then renamed over the old one, so a run killed mid-write
++        // leaves the previous cache rather than half of one.
++        const std::string tempName = std::string(PipelineCacheFileName) + ".new";
++        FILE *file = fopen(tempName.c_str(), "wb");
++        if (file == nullptr) {
++            return;
++        }
++
++        const bool written = (fwrite(data.data(), 1, size, file) == size);
++        const bool closed = (fclose(file) == 0);
++        if (written && closed) {
++            rename(tempName.c_str(), PipelineCacheFileName);
++        }
++        else {
++            remove(tempName.c_str());
++        }
++#   endif
++    }
++
++    void VulkanDevice::notePipelineCreated() {
++        if (pipelineCache != VK_NULL_HANDLE) {
++            pipelineCacheDirty = true;
++        }
++    }
++
+     VulkanDevice::~VulkanDevice() {
+         release();
+     }
+@@ -4651,6 +4770,19 @@
+     void VulkanDevice::release() {
+         nullBuffer = nullptr; // force destruction before destroying allocator
+ 
++        if (pipelineCacheThread != nullptr) {
++            pipelineCacheThreadRunning = false;
++            pipelineCacheThread->join();
++            delete pipelineCacheThread;
++            pipelineCacheThread = nullptr;
++        }
++
++        if (pipelineCache != VK_NULL_HANDLE) {
++            savePipelineCache();
++            vkDestroyPipelineCache(vk, pipelineCache, nullptr);
++            pipelineCache = VK_NULL_HANDLE;
++        }
++
+         if (allocator != VK_NULL_HANDLE) {
+             vmaDestroyAllocator(allocator);
+             allocator = VK_NULL_HANDLE;

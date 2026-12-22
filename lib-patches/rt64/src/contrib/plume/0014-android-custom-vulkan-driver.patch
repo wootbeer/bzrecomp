@@ -1,0 +1,59 @@
+Android: a custom Vulkan driver (Turnip on Snapdragon, through libadrenotools).
+
+The app opens the driver and hands its vkGetInstanceProcAddr to
+plume::SetAndroidVulkanGetInstanceProcAddr; volk then loads everything from it
+(volkInitializeCustom) instead of the system's libvulkan.so. On Android plume makes its
+surface itself (vkCreateAndroidSurfaceKHR), so nothing else needs the driver.
+
+diff --git a/plume_vulkan.cpp b/plume_vulkan.cpp
+index e4cca76..e9c2776 100644
+--- a/plume_vulkan.cpp
++++ b/plume_vulkan.cpp
+@@ -4823,12 +4823,28 @@ namespace plume {
+ 
+     // VulkanInterface
+ 
++#if defined(__ANDROID__)
++    static PFN_vkGetInstanceProcAddr androidVulkanGetInstanceProcAddr = nullptr;
++
++    void SetAndroidVulkanGetInstanceProcAddr(PFN_vkGetInstanceProcAddr proc) {
++        androidVulkanGetInstanceProcAddr = proc;
++    }
++#endif
++
+ #if PLUME_SDL_VULKAN_ENABLED
+     VulkanInterface::VulkanInterface(RenderWindow sdlWindow) {
+ #else
+     VulkanInterface::VulkanInterface() {
+ #endif
+-        VkResult res = volkInitialize();
++        VkResult res = VK_SUCCESS;
++#   if defined(__ANDROID__)
++        if (androidVulkanGetInstanceProcAddr != nullptr) {
++            // A custom GPU driver the app opened (SetAndroidVulkanGetInstanceProcAddr).
++            volkInitializeCustom(androidVulkanGetInstanceProcAddr);
++        }
++        else
++#   endif
++        res = volkInitialize();
+         if (res != VK_SUCCESS) {
+             fprintf(stderr, "volkInitialize failed with error code 0x%X.\n", res);
+             return;
+diff --git a/plume_vulkan.h b/plume_vulkan.h
+index bd59519..93998e3 100644
+--- a/plume_vulkan.h
++++ b/plume_vulkan.h
+@@ -44,6 +44,13 @@
+ #endif
+ 
+ namespace plume {
++#if defined(__ANDROID__)
++    // A Vulkan library the app opened itself (a custom GPU driver, such as Turnip through
++    // libadrenotools): its vkGetInstanceProcAddr, used in place of the system's libvulkan.so.
++    // Set before the first VulkanInterface is made.
++    void SetAndroidVulkanGetInstanceProcAddr(PFN_vkGetInstanceProcAddr proc);
++#endif
++
+     struct VulkanCommandQueue;
+     struct VulkanDevice;
+     struct VulkanInterface;

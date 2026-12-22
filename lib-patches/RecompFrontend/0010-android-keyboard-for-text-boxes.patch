@@ -1,0 +1,37 @@
+Android: the on-screen keyboard for text boxes.
+
+Android shows its keyboard only while SDL's text input is on, which SDL leaves off there (it
+has a screen keyboard). A text box (the Netplay page's name, join code and address) turns it
+on while focused and off again after.
+
+diff --git a/recompui/src/elements/ui_text_input.cpp b/recompui/src/elements/ui_text_input.cpp
+index 42c74e7..3820cad 100644
+--- a/recompui/src/elements/ui_text_input.cpp
++++ b/recompui/src/elements/ui_text_input.cpp
+@@ -2,6 +2,10 @@
+ 
+ #include <cassert>
+ 
++#if defined(__ANDROID__)
++#include <SDL.h>
++#endif
++
+ namespace recompui {
+ 
+     void TextInput::process_event(const Event &e) {
+@@ -22,6 +26,15 @@ namespace recompui {
+                 focus_callback(event.active);
+             }
+             set_style_enabled(focus_state, event.active);
++#if defined(__ANDROID__)
++            // Android shows its on-screen keyboard only while SDL's text input is on.
++            if (event.active) {
++                SDL_StartTextInput();
++            }
++            else {
++                SDL_StopTextInput();
++            }
++#endif
+             break;
+         }
+         default:

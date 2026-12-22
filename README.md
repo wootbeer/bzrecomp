@@ -52,6 +52,9 @@ Download the Linux build and run BattlezoneRecompiled-x86_64.AppImage (make it e
   
 On Steam Deck, in Desktop Mode, add the AppImage to Steam with "Add a Non-Steam Game", then play it from Gaming Mode.  
   
+## Android  
+Work in progress, not released yet. It needs Android 9 or newer, 64-bit ARM and Vulkan, and has on-screen touch controls as well as gamepad support. To build it, see [android/README.md](android/README.md).  
+  
 ## Building  
 See [BUILDING.md](BUILDING.md).
   

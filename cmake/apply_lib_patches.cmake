@@ -6,6 +6,7 @@
 set(CMAKE_SOURCE_DIR "${CMAKE_CURRENT_LIST_DIR}/..")
 include("${CMAKE_CURRENT_LIST_DIR}/ApplyLibPatches.cmake")
 bz_apply_lib_patches(rt64)
+bz_apply_lib_patches(rt64/src/contrib/plume)
 bz_apply_lib_patches(N64ModernRuntime)
 bz_apply_lib_patches(RecompFrontend)
 bz_apply_lib_patches(N64ModernRuntime/N64Recomp)

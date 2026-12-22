@@ -51,6 +51,7 @@
 #include "librecomp/game.hpp"
 #include "librecomp/helpers.hpp"
 
+#include "bz_android.h"
 #include "bz_cheats.h"
 #include "bz_cli.h"
 #include "bz_config.h"
@@ -189,11 +190,17 @@ static ultramodern::renderer::WindowHandle create_window(ultramodern::gfx_callba
     uint32_t flags = SDL_WINDOW_RESIZABLE;
 #if defined(__APPLE__)
     flags |= SDL_WINDOW_METAL;
-#elif defined(RT64_SDL_WINDOW_VULKAN)
-    // Only defined on Linux (see CMakeLists.txt) -- Windows uses plume's
-    // D3D12 backend instead, which doesn't need an SDL window flag (it
-    // talks to the GPU through the raw HWND returned below).
+#elif defined(RT64_SDL_WINDOW_VULKAN) || defined(__ANDROID__)
+    // Linux (see CMakeLists.txt) and Android -- Windows uses plume's D3D12
+    // backend instead, which doesn't need an SDL window flag (it talks to the
+    // GPU through the raw HWND returned below). On Android the flag matters
+    // too: without it SDL connects an EGL surface to the window, after which
+    // Vulkan can't create its own.
     flags |= SDL_WINDOW_VULKAN;
+#endif
+#if defined(__ANDROID__)
+    // Always fullscreen on Android: SDL then hides the system bars.
+    flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
 #endif
 
     window = SDL_CreateWindow(program_name.c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1280, 720, flags);
@@ -474,7 +481,25 @@ static void set_default_controller_mapping() {
     set(GameInput::Y_AXIS_NEG, { InputField::controller_analog(SDL_CONTROLLER_AXIS_RIGHTY, false) });
 }
 
+#if defined(__ANDROID__)
+// Player 1 also gets the on-screen touch controls, unless the settings menu
+// has the input.
+static bool get_n64_input_with_touch(int controller_num, uint16_t* buttons, float* x, float* y) {
+    const bool got = recompinput::profiles::get_n64_input(controller_num, buttons, x, y);
+    if (controller_num == 0 && !recompinput::game_input_disabled()) {
+        bz::android::add_touch_input(buttons, x, y);
+    }
+    return got;
+}
+#endif
+
 int main(int argc, char** argv) {
+#if defined(__ANDROID__)
+    // Logs to logcat and log.txt, the renderer's window after a trip to the
+    // background, and the app's storage as the working directory
+    // (src/android/android_startup.cpp).
+    bz::android::startup();
+#endif
     std::set_terminate(report_unhandled_exception_and_abort);
 
     recomp::Version project_version{};
@@ -513,6 +538,11 @@ int main(int argc, char** argv) {
 
     set_default_controller_mapping();
 
+#if defined(__ANDROID__)
+    // A ROM chosen in the app's first screen (RomPickerActivity).
+    bz::android::import_picked_rom(supported_games[0].game_id);
+#endif
+
     recompinput::players::set_single_player_mode(true);
 
     // recompui::config::init_modal() (called from UIState::create_menus(),
@@ -528,6 +558,9 @@ int main(int argc, char** argv) {
     recompui::config::create_controls_tab();
     recompui::config::create_sound_tab();
     recompui::config::create_mods_tab();
+#if defined(__ANDROID__)
+    bz::android::add_touch_options(recompui::config::create_config_tab("Touch Controls", "touch_controls", false));
+#endif
     bz::cheats::add_cheats_tabs();
     bz::add_about_tab(program_name, version_string + " Beta");
     recompui::config::finalize();
@@ -578,7 +611,11 @@ int main(int argc, char** argv) {
 
     ultramodern::input::callbacks_t input_callbacks{
         .poll_input = recompinput::poll_inputs,
+#if defined(__ANDROID__)
+        .get_input = get_n64_input_with_touch,
+#else
         .get_input = recompinput::profiles::get_n64_input,
+#endif
         .set_rumble = recompinput::set_rumble,
         .get_connected_device_info = get_connected_device_info,
     };
@@ -596,8 +633,11 @@ int main(int argc, char** argv) {
         .get_game_thread_name = get_game_thread_name,
     };
 
-    // recompui's own default launcher menu is used -- no
-    // register_launcher_init_callback call here (see file-level comment).
+    // recompui's own default launcher menu on desktop; on Android it adds
+    // Change ROM (src/android/android_launcher.cpp).
+#if defined(__ANDROID__)
+    bz::android::register_launcher();
+#endif
 
     recomp::start({
         .argc = (int)start_args.size(),
@@ -616,6 +656,10 @@ int main(int argc, char** argv) {
     });
 
     NFD_Quit();
+#if defined(__ANDROID__)
+    // A quit, not a crash: no "closed unexpectedly" at the next start.
+    bz::android::quitting();
+#endif
 
     // The game's threads are never joined by the runtime and may still be
     // blocked on (or spinning over) runtime state when recomp::start

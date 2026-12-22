@@ -1,0 +1,80 @@
+Startup progress counters (PaxDino's Android loading screen).
+
+The ubershader's pipelines are compiled on threads from the renderer's setup, and the game's
+first frame waits for all of them: on a phone's first start, with no pipeline cache yet, that
+is a long black screen. RT64::UberPipelinesReady / UberPipelinesTotal count them as they're
+made, and RT64::GameFramesPresented counts the game's frames shown, so the app can show what
+it's waiting for. Nothing else changes.
+
+diff --git a/src/hle/rt64_present_queue.cpp b/src/hle/rt64_present_queue.cpp
+index f69b47e..5ca0164 100644
+--- a/src/hle/rt64_present_queue.cpp
++++ b/src/hle/rt64_present_queue.cpp
+@@ -4,12 +4,17 @@
+ 
+ #include "rt64_present_queue.h"
+ 
++#include <atomic>
++
+ #include "common/rt64_thread.h"
+ #include "rhi/rt64_render_hooks.h"
+ 
+ #include "rt64_workload_queue.h"
+ 
+ namespace RT64 {
++    // Startup progress (PaxDino's Android loading screen): the game's frames shown so far.
++    std::atomic<uint64_t> GameFramesPresented{ 0 };
++
+     // PresentQueue
+ 
+     PresentQueue::PresentQueue() {
+@@ -316,6 +321,7 @@ namespace RT64 {
+                 
+                 VIRenderer::RenderParams renderParams;
+                 if (colorTarget != nullptr) {
++                    GameFramesPresented.fetch_add(1);
+                     renderParams.device = ext.device;
+                     renderParams.commandList = commandList;
+                     renderParams.swapChain = ext.swapChain;
+diff --git a/src/render/rt64_raster_shader.cpp b/src/render/rt64_raster_shader.cpp
+index f5413af..789ffff 100644
+--- a/src/render/rt64_raster_shader.cpp
++++ b/src/render/rt64_raster_shader.cpp
+@@ -3,6 +3,8 @@
+ //
+ 
+ #include "rt64_raster_shader.h"
++
++#include <atomic>
+ #include "rt64_device_summary.h"
+ 
+ #include "xxHash/xxh3.h"
+@@ -50,6 +52,11 @@
+ #include "rt64_render_target.h"
+ 
+ namespace RT64 {
++    // Startup progress (PaxDino's Android loading screen): the ubershader's pipelines made so far
++    // and how many there are. The first frame of the game waits for all of them.
++    std::atomic<uint32_t> UberPipelinesReady{ 0 };
++    std::atomic<uint32_t> UberPipelinesTotal{ 0 };
++
+     static const RenderFormat RasterPositionFormat = RenderFormat::R32G32B32A32_FLOAT;
+     static const RenderFormat RasterTexcoordFormat = RenderFormat::R32G32_FLOAT;
+     static const RenderFormat RasterColorFormat = RenderFormat::R32G32B32A32_FLOAT;
+@@ -460,6 +467,8 @@ namespace RT64 {
+ 
+         // Generate all possible combinations of pipeline creations and assign them to each thread. Skip the ones that are invalid.
+         uint32_t pipelineCount = uint32_t(std::size(pipelines));
++        UberPipelinesReady.store(0);
++        UberPipelinesTotal.store(pipelineCount);
+         pipelineThreadCreations.clear();
+         pipelineThreadCreations.resize(std::min(threadCount, pipelineCount));
+ 
+@@ -582,6 +591,7 @@ namespace RT64 {
+             else {
+                 pipelines[pipelineIndex] = RasterShader::createPipeline(creation);
+             }
++            UberPipelinesReady.fetch_add(1);
+         }
+     }
+ 
