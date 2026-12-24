@@ -45,7 +45,7 @@ android {
         targetSdk = 35
         // The same version name as the PC release it matches.
         versionCode = 1
-        versionName = "0.1.3"
+        versionName = "0.1.4"
 
         ndk {
             abiFilters += "arm64-v8a"
@@ -247,6 +247,7 @@ val licenseNotices = linkedMapOf(
     "FreeType" to "lib/RecompFrontend/recompui/lib/freetype-windows-binaries/LICENSE.TXT",
     "GamepadMotionHelpers" to "lib/RecompFrontend/lib/GamepadMotionHelpers/LICENSE",
     "SlotMap" to "lib/SlotMap/README.md",
+    "SDL_GameControllerDB" to "licenses/SDL_GameControllerDB.txt",
     "SDL2" to "licenses/SDL2.txt",
 )
 val collectLicenses = tasks.register<CollectLicenses>("collectLicenses") {

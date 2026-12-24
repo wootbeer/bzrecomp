@@ -1,6 +1,6 @@
 # Android build
 
-Work in progress (see [PLAN.md](PLAN.md)). The app is SDL's `SDLActivity` hosting the game,
+What's done and what's next is in [PLAN.md](PLAN.md). The app is SDL's `SDLActivity` hosting the game,
 built by Android Studio from the repo-root `CMakeLists.txt` as `libmain.so`, the same way as
 the owner's BattleTanx and PaxDino ports. Like the Windows and Linux releases, the APK carries
 the compiled game code but no ROM: the build fails if a file in it is named or headed like an
@@ -71,8 +71,8 @@ crash the app offers to share the log at its next start; long-pressing the app i
 
 ## Layout
 
-- `app/src/main/java/org/libsdl/app/`: SDL's Java sources, unmodified, from SDL 2.32.10
-  (zlib license, `licenses/SDL2.txt`). Must match the SDL version in `cmake/Android.cmake`.
+- `app/src/main/java/org/libsdl/app/`: SDL's Java sources from SDL 2.32.10 (zlib license,
+  `licenses/SDL2.txt`), with one addition: `SDLControllerManager.releaseAllAxes`. Must match the SDL version in `cmake/Android.cmake`.
 - `app/src/main/java/io/github/wootbeer/bzrecomp/`: `RomPickerActivity` (the entry point),
   `BattlezoneActivity` (hosts the game), `TouchControlsView` (draws the touch controls), and
   the log sharing.

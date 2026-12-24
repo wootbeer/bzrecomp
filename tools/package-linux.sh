@@ -111,6 +111,7 @@ plutovg lib/RecompFrontend/recompui/lib/lunasvg/plutovg/LICENSE
 FreeType lib/RecompFrontend/recompui/lib/freetype-windows-binaries/LICENSE.TXT
 GamepadMotionHelpers lib/RecompFrontend/lib/GamepadMotionHelpers/LICENSE
 SlotMap lib/SlotMap/README.md
+SDL_GameControllerDB licenses/SDL_GameControllerDB.txt
 SDL2 lib/rt64/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/COPYING.txt
 EOF
 

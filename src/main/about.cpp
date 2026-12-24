@@ -28,6 +28,7 @@ namespace {
         "RecompFrontend by the N64Recomp contributors, the launcher and input layer",
         "n64sym and rabbitizer, used by the function analysis tools",
         "The CRT filter is based on Timothy Lottes' CRT shader, and the LCD filter on LCD3x by Gigaherz",
+        "SDL_GameControllerDB by its contributors, the controller list",
         "The Exo 2 font by the Exo 2 Project Authors (SIL Open Font License)",
     };
 }
@@ -63,7 +64,7 @@ void bz::add_about_tab(const std::string& program_name, const std::string& versi
             auto* note = context.create_element<Label>(body,
                 "Battlezone: Rise of the Black Dogs (2000) is by Climax and Crave Entertainment. "
                 "This is an unofficial fan port, not made or approved by them; you need your own copy of the game. "
-                "The license notices for the code built into the port are in the licenses folder.",
+                "The license notices for the code built into the port are in its licenses folder (on Android, inside the APK).",
                 LabelStyle::Small);
             note->set_margin_top(24.0f);
         });

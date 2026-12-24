@@ -19,6 +19,10 @@ namespace bz::android {
     // config path and games are registered, before recomp::start().
     void import_picked_rom(const std::u8string& game_id);
 
+    // Returns at once while the app is in front; in the background, once it's back. Called where the
+    // game reads the first controller, so the whole game waits.
+    void wait_while_in_background();
+
     // The on-screen touch controls (src/android/touch_controls.cpp): ORs in the buttons they hold,
     // and replaces the stick while the aim stick is off centre.
     void add_touch_input(uint16_t* buttons, float* x, float* y);

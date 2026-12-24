@@ -1,11 +1,20 @@
 # Changelog  
   
-## [Unreleased]  
+## [0.1.4 Beta] - 2026-12-24  
   
+### Added  
+- Android version (experimental): Android 9 or newer, 64-bit. Touch controls with their own settings tab, gamepad support, and Share log when you long-press the app icon  
+- Many more gamepads work without setting them up (the community controller list)  
+- A message when the graphics driver stops responding, or when the game can't find its assets folder, instead of a crash  
+### Changed  
+- crash_log.txt now also covers crashes that used to close the game without one  
 ### Fixed  
 - RT64 texture packs (.rtz) now load. They could be installed from the Mods tab, but never showed up in the list  
 - Security: a mod .zip made to do so could write files outside the mods folder when installed from the Mods tab  
 - Mods install from a .zip that has them in a folder  
+- On Windows with display scaling (4K TVs), the picture could be cut off  
+- On Windows, the game could close at launch from a folder with special characters in its name  
+- On Linux, `--help` waited for a click on a message box  
   
 ## [0.1.3 Beta] - 2026-12-11  
   

@@ -24,7 +24,7 @@ Made the same way as my [BattleTanx: Global Assault](https://github.com/wootbeer
 - Controller Pak saves and Rumble Pak support  
 - Remappable controls, keyboard and gamepad  
 - Portable by default, and command-line options for almost every setting  
-- Windows, Linux and Steam Deck  
+- Windows, Linux, Steam Deck and Android  
   
 ## Game Files  
 You need your own data files Battlezone - Rise of the Black Dogs (USA)  
@@ -54,7 +54,7 @@ Download the Linux build and run BattlezoneRecompiled-x86_64.AppImage (make it e
 On Steam Deck, in Desktop Mode, add the AppImage to Steam with "Add a Non-Steam Game", then play it from Gaming Mode.  
   
 ## Android  
-Work in progress, not released yet. It needs Android 9 or newer, 64-bit ARM and Vulkan (older Mali GPUs like the Mali-G52 can't run the renderer), and has on-screen touch controls as well as gamepad support. To build it, see [android/README.md](android/README.md).  
+Experimental. It needs Android 9 or newer, 64-bit ARM and Vulkan (older Mali GPUs like the Mali-G52 can't run the renderer). Install the APK, start it and choose your ROM. There are on-screen touch controls, which hide while you use a gamepad; their size, opacity and aim direction are in Settings > Touch Controls. Uninstalling the app deletes its saves. If something goes wrong, long-press the app icon and tap Share log. To build it, see [android/README.md](android/README.md).  
   
 ## Building  
 See [BUILDING.md](BUILDING.md).
@@ -65,7 +65,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 ## Issues and Limitations
 
 Known:  
-- Beta status. Tested on Windows and Linux.  
+- Beta status. Tested on Windows, Linux and Android.  
   
 Else:  
 - Please see the “Issues” section in GitHub.  
@@ -81,6 +81,8 @@ Else:
   function analysis in `tools/`
 - The CRT filter is based on Timothy Lottes' CRT shader, and the LCD filter on
   LCD3x by Gigaherz (both public domain)
+- [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB), the
+  controller list
 - The [Exo 2](https://github.com/googlefonts/Exo-2.0) font by the Exo 2 Project
   Authors (SIL Open Font License)
 

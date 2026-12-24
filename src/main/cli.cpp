@@ -19,6 +19,7 @@
 #include <shellapi.h>
 #include "SDL.h"
 #else
+#include <unistd.h>
 #include "SDL2/SDL.h"
 #endif
 
@@ -87,6 +88,13 @@ namespace {
 #endif
         fprintf(error ? stderr : stdout, "%s\n", text.c_str());
         fflush(error ? stderr : stdout);
+#ifndef _WIN32
+        // Linux: --help is only asked for in a terminal, and an error shows in
+        // one if there is one. A box as well would wait for a click.
+        if (!error || isatty(STDERR_FILENO)) {
+            return;
+        }
+#endif
         SDL_ShowSimpleMessageBox(error ? SDL_MESSAGEBOX_ERROR : SDL_MESSAGEBOX_INFORMATION,
             title.c_str(), text.c_str(), nullptr);
     }

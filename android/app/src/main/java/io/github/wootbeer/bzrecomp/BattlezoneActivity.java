@@ -23,6 +23,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.widget.Toast;
 
 import org.libsdl.app.SDLActivity;
 import org.libsdl.app.SDLControllerManager;
@@ -66,6 +67,7 @@ public class BattlezoneActivity extends SDLActivity implements InputManager.Inpu
         if (!runStarted) {
             runStarted = true;
             lastRunCrashed = LogFiles.startRun(this);
+            LogFiles.catchJavaCrashes(getApplicationContext());
         }
         installAssets();
         super.onCreate(savedInstanceState);
@@ -215,6 +217,7 @@ public class BattlezoneActivity extends SDLActivity implements InputManager.Inpu
         if (touchControls != null) {
             touchControls.releaseForFocusLoss();
         }
+        SDLControllerManager.releaseAllAxes(); // sticks, triggers, D-pad hats
         for (long key : keysHeld) {
             int device = (int) (key >> 32);
             int keyCode = (int) key;
@@ -271,10 +274,11 @@ public class BattlezoneActivity extends SDLActivity implements InputManager.Inpu
     }
 
     // Back opens and closes the game's menu once the game is running; on the launcher it still closes
-    // the app.
+    // the app. Not a gamepad's own Back (some send B as one): SDL hands that to the game.
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (touchControls != null && event.getKeyCode() == KeyEvent.KEYCODE_BACK && touchControls.isGameStarted()) {
+        if (touchControls != null && event.getKeyCode() == KeyEvent.KEYCODE_BACK
+                && !isGamepadEvent(event.getSource()) && touchControls.isGameStarted()) {
             if (event.getAction() == KeyEvent.ACTION_UP) {
                 openGameMenu();
             }
@@ -322,6 +326,7 @@ public class BattlezoneActivity extends SDLActivity implements InputManager.Inpu
                 startActivityForResult(intent, PICK_FILES);
             } catch (ActivityNotFoundException e) {
                 Log.e(TAG, "No document picker", e);
+                Toast.makeText(this, "No file picker on this device", Toast.LENGTH_LONG).show();
                 nativeFilesPicked(null);
             }
         });
@@ -359,6 +364,10 @@ public class BattlezoneActivity extends SDLActivity implements InputManager.Inpu
                 if (RomPickerActivity.copyToFile(this, uris.get(i), target)) {
                     paths.add(target.getAbsolutePath());
                 }
+            }
+            if (paths.isEmpty()) {
+                // Not a cancel: say so (a cloud file that couldn't be downloaded, storage full).
+                runOnUiThread(() -> Toast.makeText(this, "Couldn't read the chosen file", Toast.LENGTH_LONG).show());
             }
             nativeFilesPicked(paths.isEmpty() ? null : paths.toArray(new String[0]));
         }).start();

@@ -200,6 +200,15 @@ leave the game's own behaviour, look and balance alone.
 - **nfd quits only if it started** (`lib-patches/rt64/0028` and `main.cpp`).
   `NFD_Quit()` aborts without D-Bus in nfd's portal backend. Our Linux build
   uses the GTK one, where it does nothing, so no build of ours did this.
+- **Gap check before 0.1.4** against the PaxDino port: the controller list
+  (`assets/gamecontrollerdb.txt`), a message on a lost graphics device, per-monitor
+  DPI on Windows, a check for `assets/`, crash reports for `abort()` and stack
+  overflows, none once quitting has started, and a crash log folder path that
+  can't throw. Tested on Linux only: `--help`, missing assets, abort and
+  segfault reports, a clean quit. The Windows parts and the lost-device message
+  aren't tested. CPU use was measured in the launcher and at the start of the
+  game: the game's own threads take a few percent of a core, so nothing there
+  to speed up.
 - **About tab** (`src/main/about.cpp`): a recompui custom tab (`create_tab`)
   with the version from `main.cpp`, the author with a button that opens
   their GitHub (`SDL_OpenURL`) and the README's credits. A bare file on the
@@ -262,7 +271,8 @@ leave the game's own behaviour, look and balance alone.
 
 ## Next
 
-- Android (started; android/README.md, android/PLAN.md): builds, not yet tried on a phone.
+- Android (android/README.md, android/PLAN.md): runs; next are custom GPU drivers and
+  performance hints, if a device turns out slow.
 - Play through more missions.
 - A bigger draw distance (docs/DRAW_DISTANCE_NOTES.md).
 - Frame pacing at higher framerates.

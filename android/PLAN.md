@@ -21,8 +21,10 @@ so the decisions below were already made there.
 1. Done: patches (RT64, plume, RecompFrontend, N64Recomp), cross-compiling CMake
    (`cmake/CrossCompile.cmake`, `cmake/Android.cmake`), `libmain.so` with the game, the app
    (ROM picker, game activity, logs), twin-stick touch controls with a Touch Controls tab.
-2. Next: run it on a phone and a handheld (Retroid Pocket 6): startup, picture after a trip to
-   the background, sound, gamepad, touch controls in a battle, speed.
+2. Done: runs on the owner's device (reported working 2026-12-24; device and details not
+   recorded). Before 0.1.4, from PaxDino and not yet tried on a device: the game waits while the
+   app is in the background, sticks are let go on focus loss, the controller list, Java crashes
+   and Android's own exit reasons in the shared log.
 3. Later, as in PaxDino: custom GPU drivers (Turnip through libadrenotools: RecompFrontend
    option buttons, `GpuDriverInstaller`), Android performance hints and the frame rate in the
    log, a loading screen.

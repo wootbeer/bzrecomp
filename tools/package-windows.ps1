@@ -88,6 +88,7 @@ $licenses = [ordered]@{
     "FreeType"              = "lib\RecompFrontend\recompui\lib\freetype-windows-binaries\LICENSE.TXT"
     "GamepadMotionHelpers"  = "lib\RecompFrontend\lib\GamepadMotionHelpers\LICENSE"
     "SlotMap"               = "lib\SlotMap\README.md"
+    "SDL_GameControllerDB"  = "licenses\SDL_GameControllerDB.txt"
     "DirectXShaderCompiler" = "licenses\DirectXShaderCompiler.txt"
 }
 foreach ($entry in $licenses.GetEnumerator()) {

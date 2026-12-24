@@ -18,6 +18,7 @@
 #include <mutex>
 #include <vector>
 #include <filesystem>
+#include <fstream>
 #include <exception>
 
 #include "nfd.h"
@@ -43,6 +44,7 @@
 #include "rt64_screen_filter.h"
 #include "render/rt64_device_summary.h"
 #include "util/file.h"
+#include "plume_render_interface.h"
 
 #include "recompinput/input_state.h"
 #include "recompinput/input_events.h"
@@ -82,7 +84,7 @@ namespace bz {
 
 static const std::string program_name = "Battlezone: Rise of the Black Dogs Recompiled";
 static const std::u8string program_id = u8"bzrecomp";
-static const std::string version_string = "0.1.3";
+static const std::string version_string = "0.1.4";
 
 template <typename... Ts>
 [[noreturn]] static void exit_error(const char* fmt, Ts... args) {
@@ -91,6 +93,16 @@ template <typename... Ts>
     fprintf(stderr, "%s\n", buf);
     ultramodern::error_handling::message_box(buf);
     ultramodern::error_handling::quick_exit(__FILE__, __LINE__, __FUNCTION__);
+}
+
+// The graphics device lost (lib-patches/rt64/src/contrib/plume/0001): the
+// driver reset or the GPU went away. Nothing can be drawn any more, and
+// carrying on only crashes later, so say what happened and close. From the
+// owner's PaxDino port.
+static void on_graphics_device_lost(const char* api, uint32_t code, uint32_t reason) {
+    exit_error("The graphics driver stopped responding, so the game has to close.\n\n"
+        "Try updating your graphics driver, or a lower resolution or MSAA in Settings > Graphics.\n\n"
+        "(%s error 0x%08X, reason 0x%08X)", api, code, reason);
 }
 
 // --- RSP microcode dispatch -------------------------------------------
@@ -153,11 +165,42 @@ static void avoid_ds4windows_conflict() {
 #endif
 }
 
+// The community controller list (assets/gamecontrollerdb.txt, from
+// SDL_GameControllerDB), for gamepads SDL doesn't know itself: only ones it
+// knows are used. Given before SDL starts, so the ones already connected are
+// announced as controllers. From the owner's PaxDino port.
+static void use_controller_list() {
+    std::filesystem::path list = "assets/gamecontrollerdb.txt";
+#if defined(__ANDROID__)
+    // Without its Xbox entries for Android (Microsoft's vendor id), which mix up
+    // triggers and the right stick on some of them: SDL's own mapping is right.
+    // Written out by its full path, as SDL looks for a relative one in the APK.
+    std::error_code ec;
+    const std::filesystem::path filtered = std::filesystem::current_path(ec) / "gamecontrollerdb-android.txt";
+    std::ifstream in(list);
+    std::ofstream out(filtered, std::ios::trunc);
+    std::string line;
+    while (std::getline(in, line)) {
+        const bool microsoft = line.size() > 12 && line.compare(8, 4, "5e04") == 0;
+        if (line.find("platform:Android") != std::string::npos && !microsoft) {
+            out << line << '\n';
+        }
+    }
+    list = filtered;
+#endif
+    SDL_SetHint(SDL_HINT_GAMECONTROLLERCONFIG_FILE, reinterpret_cast<const char*>(list.u8string().c_str()));
+}
+
 static ultramodern::gfx_callbacks_t::gfx_data_t create_gfx() {
 
     SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+    // Windows: work in the screen's real pixels. Without this, at a display
+    // scale above 100% the picture can come out bigger than the screen and
+    // cropped (seen on a 4K TV with the owner's PaxDino port).
+    SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
     avoid_ds4windows_conflict();
+    use_controller_list();
 
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_JOYSTICK | SDL_INIT_HAPTIC) != 0) {
         exit_error("Failed to initialize SDL2: %s", SDL_GetError());
@@ -398,14 +441,18 @@ static ultramodern::input::connected_device_info_t get_connected_device_info(int
 
 // --- Misc callbacks -----------------------------------------------------
 
+void bz_crash_handler_thread_start(); // crash_handler.cpp
+
 static std::string get_game_thread_name(const OSThread* t) {
+    bz_crash_handler_thread_start(); // called on the new thread itself
     return "Game " + std::to_string(t->id);
 }
 
 // src/main/crash_handler.cpp: records where N64 memory starts, so crash
 // reports can translate faulting host addresses back to N64 addresses.
 extern "C" void bz_crash_note_rdram(uint8_t* rdram);
-void bz_crash_set_fallback_folder(const char* folder);
+void bz_crash_set_fallback_folder(const std::filesystem::path& folder);
+void bz_crash_set_note(const char* note);
 
 static void on_game_init(uint8_t* rdram, recomp_context*) {
     bz_crash_note_rdram(rdram);
@@ -490,6 +537,7 @@ static void register_texture_pack_type() {
             std::rethrow_exception(eptr);
         } catch (const std::exception& e) {
             fprintf(stderr, "UNHANDLED EXCEPTION: %s\n", e.what());
+            bz_crash_set_note(e.what());
         } catch (...) {
             fprintf(stderr, "UNHANDLED EXCEPTION: (unrecognized exception type)\n");
         }
@@ -527,6 +575,10 @@ static void set_default_controller_mapping() {
 // Player 1 also gets the on-screen touch controls, unless the settings menu
 // has the input.
 static bool get_n64_input_with_touch(int controller_num, uint16_t* buttons, float* x, float* y) {
+    // In the background the game waits here: no battle lost to a phone call.
+    if (controller_num == 0) {
+        bz::android::wait_while_in_background();
+    }
     const bool got = recompinput::profiles::get_n64_input(controller_num, buttons, x, y);
     if (controller_num == 0 && !recompinput::game_input_disabled()) {
         bz::android::add_touch_input(buttons, x, y);
@@ -543,6 +595,18 @@ int main(int argc, char** argv) {
     bz::android::startup();
 #endif
     std::set_terminate(report_unhandled_exception_and_abort);
+
+    // The menus are built from assets/: without it the game aborts as the window
+    // opens (run from inside the zip, or the exe copied out on its own).
+    {
+        std::error_code ec;
+        if (!std::filesystem::is_directory("assets", ec)) {
+            const char* text = "The game can't find its assets folder. Unzip the whole download into one folder and run it from there.";
+            fprintf(stderr, "%s\n", text);
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, program_name.c_str(), text, nullptr);
+            return EXIT_FAILURE;
+        }
+    }
 
     recomp::Version project_version{};
     if (!recomp::Version::from_string(version_string, project_version)) {
@@ -572,7 +636,7 @@ int main(int argc, char** argv) {
 
     bz::cli::make_portable_by_default();
     recomp::register_config_path(recompui::file::get_app_folder_path());
-    bz_crash_set_fallback_folder(recompui::file::get_app_folder_path().string().c_str());
+    bz_crash_set_fallback_folder(recompui::file::get_app_folder_path());
 
     for (const auto& game : supported_games) {
         recomp::register_game(game);
@@ -684,6 +748,8 @@ int main(int argc, char** argv) {
 #if defined(__ANDROID__)
     bz::android::register_launcher();
 #endif
+
+    plume::deviceLostCallback = on_graphics_device_lost;
 
     recomp::start({
         .argc = (int)start_args.size(),

@@ -7,17 +7,19 @@
 // - a best-effort list of game functions found on the host stack (callers)
 // Release builds have no console, so a message box points testers at the log.
 #include <algorithm>
+#include <atomic>
 #include <cinttypes>
+#include <csignal>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <vector>
 
 #if defined(_WIN32)
 #include <windows.h>
 #elif defined(__linux__)
-#include <csignal>
 #include <dlfcn.h>
 #include <pthread.h>
 #include <ucontext.h>
@@ -27,9 +29,18 @@
 #include "recomp.h"
 #include "librecomp/sections.h"
 
+// Set by the runtime's ultramodern::quit() (librecomp/src/recomp.cpp) as soon as quitting starts.
+extern std::atomic_bool exited;
+
 namespace {
     // Set up front: nothing is allocated once a crash is being reported.
+#if defined(_WIN32)
+    wchar_t fallback_log_path[1024] = {};
+#else
     char fallback_log_path[1024] = {};
+#endif
+    // What an uncaught C++ exception said, for the report.
+    char note[512] = {};
 
     struct GameFunc {
         uintptr_t host;
@@ -79,9 +90,10 @@ namespace {
     // On quit, librecomp frees rdram while the game's threads (never joined)
     // can still be running; their next access faults. While the game runs,
     // the whole 512 MB KSEG0 window is mapped, so a fault inside it can only
-    // be that -- exit quietly instead of reporting a crash.
+    // be that -- exit quietly instead of reporting a crash. So does anything
+    // else once quitting has started: the saves are already written.
     bool is_shutdown_fault(bool has_access, uintptr_t access) {
-        return has_access && in_rdram(access) && (access - (uintptr_t)rdram_base) < 0x20000000ull;
+        return exited.load() || (has_access && in_rdram(access) && (access - (uintptr_t)rdram_base) < 0x20000000ull);
     }
 
     void list_stack(FILE* out, const uintptr_t* stack, size_t stack_words) {
@@ -102,6 +114,9 @@ namespace {
     void report(FILE* out, const char* what, uintptr_t pc, uintptr_t module_base, bool has_access, uintptr_t access, bool write, const uintptr_t* stack, size_t stack_words) {
         fprintf(out, "Battlezone: Rise of the Black Dogs Recompiled crashed.\n");
         fprintf(out, "Exception: %s\n", what);
+        if (note[0] != '\0') {
+            fprintf(out, "Message: %s\n", note);
+        }
         fprintf(out, "Fault offset: 0x%" PRIxPTR "\n", pc - module_base);
         if (const GameFunc* f = find_game_func(pc)) {
             fprintf(out, "In game function: func_%08X (+0x%" PRIxPTR " host bytes)\n", f->vram, pc - f->host);
@@ -142,7 +157,11 @@ namespace {
     FILE* open_log() {
         FILE* f = fopen("crash_log.txt", "w");
         if (f == nullptr && fallback_log_path[0] != '\0') {
+#if defined(_WIN32)
+            f = _wfopen(fallback_log_path, L"w");
+#else
             f = fopen(fallback_log_path, "w");
+#endif
         }
         return f;
     }
@@ -171,6 +190,14 @@ namespace {
     }
 
 #if defined(_WIN32)
+    // abort() (an uncaught C++ exception, a failed check in a library) skips
+    // the exception filter: raised as this code instead, so it's reported too.
+    constexpr DWORD abort_exception = 0xE0545201;
+
+    void on_abort_signal(int) {
+        RaiseException(abort_exception, EXCEPTION_NONCONTINUABLE, 0, nullptr);
+    }
+
     const char* exception_name(DWORD code) {
         switch (code) {
         case EXCEPTION_ACCESS_VIOLATION: return "access violation";
@@ -178,6 +205,7 @@ namespace {
         case EXCEPTION_INT_DIVIDE_BY_ZERO: return "integer divide by zero";
         case EXCEPTION_STACK_OVERFLOW: return "stack overflow";
         case EXCEPTION_IN_PAGE_ERROR: return "in-page error";
+        case abort_exception: return "abort() called";
         default: return "unhandled exception";
         }
     }
@@ -217,7 +245,7 @@ namespace {
 #else
         uintptr_t pc = 0, sp = (uintptr_t)&uctx;
 #endif
-        const char* what = sig == SIGSEGV ? "segmentation fault" : sig == SIGBUS ? "bus error" : sig == SIGILL ? "illegal instruction" : "floating point exception";
+        const char* what = sig == SIGSEGV ? "segmentation fault" : sig == SIGBUS ? "bus error" : sig == SIGILL ? "illegal instruction" : sig == SIGABRT ? "abort() called" : "floating point exception";
         if (is_shutdown_fault(sig == SIGSEGV || sig == SIGBUS, (uintptr_t)info->si_addr)) {
             _exit(0);
         }
@@ -269,8 +297,26 @@ extern "C" [[noreturn]] void recomp_report_missing_function(int32_t addr) {
 
 // Where crash_log.txt goes when the working directory can't be written
 // (called from src/main/main.cpp once the settings folder is known).
-void bz_crash_set_fallback_folder(const char* folder) {
-    snprintf(fallback_log_path, sizeof(fallback_log_path), "%s/crash_log.txt", folder);
+void bz_crash_set_fallback_folder(const std::filesystem::path& folder) {
+    const auto path = (folder / "crash_log.txt").native();
+    if (path.size() < std::size(fallback_log_path)) {
+        std::copy(path.begin(), path.end(), fallback_log_path);
+    }
+}
+
+// What the uncaught exception about to end the game said (main.cpp).
+void bz_crash_set_note(const char* text) {
+    snprintf(note, sizeof(note), "%s", text);
+}
+
+// Room for the crash filter to run on the calling thread after a stack
+// overflow (Windows; without it the game closes with no report). Called on
+// each game thread as it starts, and the main one.
+void bz_crash_handler_thread_start() {
+#if defined(_WIN32)
+    ULONG guarantee = 64 * 1024;
+    SetThreadStackGuarantee(&guarantee);
+#endif
 }
 
 void bz_install_crash_handler(const SectionTableEntry* sections, size_t num_sections) {
@@ -284,12 +330,15 @@ void bz_install_crash_handler(const SectionTableEntry* sections, size_t num_sect
 
 #if defined(_WIN32)
     SetUnhandledExceptionFilter(unhandled_filter);
+    std::signal(SIGABRT, on_abort_signal);
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT); // no Windows Error Reporting first
+    bz_crash_handler_thread_start();
 #elif defined(__linux__)
     struct sigaction sa {};
     sa.sa_sigaction = signal_handler;
     sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
     sigemptyset(&sa.sa_mask);
-    for (int sig : { SIGSEGV, SIGBUS, SIGILL, SIGFPE }) {
+    for (int sig : { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT }) {
         sigaction(sig, &sa, nullptr);
     }
 #endif

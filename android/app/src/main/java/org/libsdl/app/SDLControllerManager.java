@@ -71,6 +71,16 @@ public class SDLControllerManager
     }
 
     /**
+     * Battlezone: the window lost focus, so the controllers' axis and hat moves go elsewhere: puts
+     * every stick, trigger and D-pad hat back at rest, as if let go (BattlezoneActivity.releaseHeldInput).
+     */
+    public static void releaseAllAxes() {
+        if (mJoystickHandler != null) {
+            mJoystickHandler.releaseAllAxes();
+        }
+    }
+
+    /**
      * This method is called by SDL using JNI.
      */
     public static void pollHapticDevices() {
@@ -138,6 +148,10 @@ class SDLJoystickHandler {
      * Handles adding and removing of input devices.
      */
     public void pollInputDevices() {
+    }
+
+    /** Battlezone: see SDLControllerManager.releaseAllAxes. */
+    public void releaseAllAxes() {
     }
 }
 
@@ -300,6 +314,28 @@ class SDLJoystickHandler_API16 extends SDLJoystickHandler {
             }
         }
         return true;
+    }
+
+    @Override
+    public void releaseAllAxes() {
+        // pollInputDevices changes the list from SDL's thread: a copy, and nothing if it changed meanwhile.
+        ArrayList<SDLJoystick> joysticks;
+        try {
+            joysticks = new ArrayList<SDLJoystick>(mJoysticks);
+        } catch (RuntimeException e) {
+            return;
+        }
+        for (SDLJoystick joystick : joysticks) {
+            for (int i = 0; i < joystick.axes.size(); i++) {
+                InputDevice.MotionRange range = joystick.axes.get(i);
+                // At rest the axis reads 0: a stick's middle, a trigger's bottom (its range from 0).
+                float rest = (0.0f - range.getMin()) / range.getRange() * 2.0f - 1.0f;
+                SDLControllerManager.onNativeJoy(joystick.device_id, i, rest);
+            }
+            for (int i = 0; i < joystick.hats.size() / 2; i++) {
+                SDLControllerManager.onNativeHat(joystick.device_id, i, 0, 0);
+            }
+        }
     }
 
     public String getJoystickDescriptor(InputDevice joystickDevice) {

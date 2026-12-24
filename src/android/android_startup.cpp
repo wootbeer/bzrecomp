@@ -2,8 +2,10 @@
 
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstdio>
 #include <cstring>
+#include <mutex>
 #include <thread>
 
 #include <android/log.h>
@@ -177,10 +179,64 @@ namespace {
     }
 }
 
+namespace {
+    // In the background: set by SDL's app events (from the activity's onStop and onStart). From the
+    // owner's PaxDino port.
+    std::mutex background_mutex;
+    std::condition_variable background_changed;
+    bool in_background = false;                 // under background_mutex
+    std::atomic<bool> background_hint{ false }; // the same, read without the lock
+
+    void set_background(bool background) {
+        {
+            std::lock_guard lock{ background_mutex };
+            if (in_background == background) {
+                return;
+            }
+            in_background = background;
+            background_hint = background;
+        }
+        fprintf(stderr, "[bz] app %s\n", background ? "in the background: the game waits" : "back in front");
+        background_changed.notify_all();
+    }
+
+    int watch_background(void*, SDL_Event* event) {
+        switch (event->type) {
+            case SDL_APP_DIDENTERBACKGROUND:
+                set_background(true);
+                break;
+            case SDL_APP_WILLENTERFOREGROUND:
+            case SDL_APP_DIDENTERFOREGROUND:
+            case SDL_KEYDOWN:
+            case SDL_FINGERDOWN:
+            case SDL_CONTROLLERBUTTONDOWN:
+                set_background(false);
+                break;
+            case SDL_WINDOWEVENT:
+                if (event->window.event == SDL_WINDOWEVENT_FOCUS_GAINED) {
+                    set_background(false);
+                }
+                break;
+            default:
+                break;
+        }
+        return 1;
+    }
+}
+
+void bz::android::wait_while_in_background() {
+    if (!background_hint.load()) {
+        return; // each controller read: no lock in the usual case
+    }
+    std::unique_lock lock{ background_mutex };
+    background_changed.wait(lock, [] { return !in_background; });
+}
+
 void bz::android::startup() {
     const char* internal_path = SDL_AndroidGetInternalStoragePath();
     forward_output(internal_path != nullptr ? std::string(internal_path) + "/log.txt" : std::string());
     SDL_AddEventWatch(log_input_devices, nullptr);
+    SDL_AddEventWatch(watch_background, nullptr);
     install_window_provider();
 
     // Landscape only, either way up. Without the hint SDL lets a resizable window take any
@@ -190,6 +246,11 @@ void bz::android::startup() {
     if (internal_path == nullptr || chdir(internal_path) != 0) {
         fprintf(stderr, "Couldn't change to the app storage folder: %s\n", SDL_GetError());
     }
+
+    // Copies of the files last chosen in a file picker (BattlezoneActivity.pickFilesForNative); the
+    // game has stored what it needed of them by now.
+    std::error_code ec;
+    std::filesystem::remove_all("picked", ec);
 
     // A quit, not a crash: no "closed unexpectedly" at the next start (LogFiles.java). The
     // marker goes as soon as quitting starts, in case the game's threads hang after; quitting()

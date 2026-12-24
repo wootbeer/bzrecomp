@@ -2,11 +2,13 @@ package io.github.wootbeer.bzrecomp;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
+import android.widget.Toast;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -58,7 +60,13 @@ public class RomPickerActivity extends Activity {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("*/*");
-        startActivityForResult(intent, PICK_ROM);
+        try {
+            startActivityForResult(intent, PICK_ROM);
+        } catch (ActivityNotFoundException e) {
+            Log.e(TAG, "No document picker", e);
+            Toast.makeText(this, "No file picker on this device", Toast.LENGTH_LONG).show();
+            finish();
+        }
     }
 
     @Override
@@ -107,7 +115,7 @@ public class RomPickerActivity extends Activity {
                 out.write(buf, 0, n);
             }
             return true;
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) { // some document providers throw the latter
             Log.e(TAG, "Couldn't copy the chosen file", e);
             target.delete();
             return false;
