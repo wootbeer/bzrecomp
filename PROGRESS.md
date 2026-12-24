@@ -176,6 +176,20 @@ leave the game's own behaviour, look and balance alone.
   box too, since the Windows Release build has no console). Graphics changes
   go to `ultramodern::renderer::set_graphics_config` as the tab's own apply
   does. A mistake shows what was wrong and quits.
+- **RT64 texture packs (.rtz)** (`register_texture_pack_type()` in
+  `src/main/main.cpp`, from the Sin and Punishment port). recompui can load
+  them and its installer accepts them, but the project has to register the
+  format with the mod loader; without that the log said "Skipping non-mod" and
+  the Mods tab stayed empty. A pack without a mod.json is named after its file:
+  `lib-patches/N64ModernRuntime/0003` uses UTF-8 for that and for its settings
+  file, as `string()` throws on Windows for names outside the system's code
+  page. Tested on Linux, headless, with made-up flat-colour packs on the
+  "create game note" prompt (its two textures: 3b335855302e70aa and
+  fd54fafb62faecd8), old and new build on the same files: listed, textures
+  replaced, off and on, two packs reordered by dragging, a Japanese file name,
+  textures inside an .nrm. A plain .nrm (mod.json only) still loads. Not
+  tested: Windows (the file name fix matters only there), Android, the Install
+  Mods file picker, an .nrm with code, a real texture pack.
 - **About tab** (`src/main/about.cpp`): a recompui custom tab (`create_tab`)
   with the version from `main.cpp`, the author with a button that opens
   their GitHub (`SDL_OpenURL`) and the README's credits. A bare file on the

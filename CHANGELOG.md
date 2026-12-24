@@ -1,5 +1,10 @@
 # Changelog  
   
+## [Unreleased]  
+  
+### Fixed  
+- RT64 texture packs (.rtz) now load. They could be installed from the Mods tab, but never showed up in the list  
+  
 ## [0.1.3 Beta] - 2026-12-11  
   
 ### Added  

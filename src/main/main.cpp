@@ -7,8 +7,8 @@
 // RecompFrontend loads itself), each with its license in assets/, and our
 // own icons (tools/make_icons.py).
 //
-// Not done yet: no mod/texture-pack content types and no launcher menu
-// customization (the library's default_launcher_init_callback runs).
+// Not done yet: no launcher menu customization on desktop (the library's
+// default_launcher_init_callback runs).
 
 #include <algorithm>
 #include <cstdio>
@@ -51,6 +51,7 @@
 
 #include "librecomp/game.hpp"
 #include "librecomp/helpers.hpp"
+#include "librecomp/mods.hpp"
 
 #include "bz_android.h"
 #include "bz_cheats.h"
@@ -450,6 +451,32 @@ std::vector<recomp::GameEntry> supported_games = {
     },
 };
 
+// RT64 texture packs (.rtz: a zip with an rt64.json). recompui loads them, but
+// the mod loader only knows the .nrm format by itself: without this, .rtz files
+// in the mods folder were skipped as "non-mod". A pack needs no mod.json (it's
+// then named after its file and on by default), and can be turned on and off
+// while the game runs. An .nrm mod with an rt64.json gets its textures too.
+// From the owner's Sin and Punishment port.
+static void register_texture_pack_type() {
+    const recomp::mods::ModContentType type{
+        .content_filename = "rt64.json",
+        .allow_runtime_toggle = true,
+        .on_enabled = [](recomp::mods::ModContext& context, const recomp::mods::ModHandle& mod) {
+            recompui::renderer::enable_texture_pack(context, mod);
+        },
+        .on_disabled = [](recomp::mods::ModContext&, const recomp::mods::ModHandle& mod) {
+            recompui::renderer::disable_texture_pack(mod);
+        },
+        .on_reordered = [](recomp::mods::ModContext&) {
+            recompui::renderer::trigger_texture_pack_update();
+        },
+    };
+    const recomp::mods::ModContentTypeId id = recomp::mods::register_mod_content_type(type);
+    if (!recomp::mods::register_mod_container_type("rtz", { id }, false)) {
+        fprintf(stderr, "Couldn't register the .rtz texture pack format.\n");
+    }
+}
+
 // std::terminate (any uncaught C++ exception, on any thread -- recomp::start
 // spawns several) leads straight into ucrtbase's fail-fast abort path, which
 // tears the process down without running atexit handlers or flushing stdio
@@ -550,6 +577,8 @@ int main(int argc, char** argv) {
     for (const auto& game : supported_games) {
         recomp::register_game(game);
     }
+
+    register_texture_pack_type();
 
     set_default_controller_mapping();
 

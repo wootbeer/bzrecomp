@@ -18,6 +18,7 @@ Made the same way as my [BattleTanx: Global Assault](https://github.com/wootbeer
 - Screen filters (CRT, Scanlines, LCD), with a Menus Only option  
 - Bloom, without making the HUD glow  
 - Sharp or smooth textures and HUD  
+- RT64 texture packs (.rtz) from the Mods tab: turn them on and off or drag them into another order while playing, the higher one in the list wins  
 - Cheats tab (the game's own codes) and Hacks tab (GameShark codes)  
 - Local multiplayer for up to 4 players  
 - Controller Pak saves and Rumble Pak support  
