@@ -1,0 +1,30 @@
+--- a/ultramodern/src/events.cpp
++++ b/ultramodern/src/events.cpp
+@@ -369,11 +369,7 @@
+         if (events_context.action_queue.wait_dequeue_timed(action, 1ms)) {
+             // Determine the action type and act on it
+             if (const auto* task_action = std::get_if<SpTaskAction>(&action)) {
+-                // Tell the game that the RSP completed instantly. This will allow it to queue other task types, but it won't
+-                // start another graphics task until the RDP is also complete. Games usually preserve the RSP inputs until the RDP
+-                // is finished as well, so sending this early shouldn't be an issue in most cases.
+-                // If this causes issues then the logic can be replaced with responding to yield requests.
+-                sp_complete();
++                // The game was already told that the RSP completed, in submit_rsp_task.
+                 ultramodern::measure_input_latency();
+ 
+                 PTR(u64) displaylist = task_action->task.t.data_ptr;
+@@ -579,6 +575,14 @@
+     // Send gfx tasks to the graphics action queue
+     if (task->t.type == M_GFXTASK) {
+         events_context.action_queue.enqueue(SpTaskAction{ *task });
++        // Tell the game that the RSP completed instantly. This will allow it to queue other task types, but it won't
++        // start another graphics task until the RDP is also complete. Games usually preserve the RSP inputs until the RDP
++        // is finished as well, so sending this early shouldn't be an issue in most cases.
++        // If this causes issues then the logic can be replaced with responding to yield requests.
++        // Sent from here and not from the graphics thread once it gets to the task: a game that yields the graphics task
++        // to run an audio one waits for this first, so while the graphics thread was behind (drawing or presenting
++        // slowly, as on phones) no audio was made and sounds cut out.
++        sp_complete();
+     }
+     // Set all other tasks as the RSP task
+     else {

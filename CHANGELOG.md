@@ -11,6 +11,7 @@
 ### Fixed  
 - RT64 texture packs (.rtz) now load. They could be installed from the Mods tab, but never showed up in the list  
 - Security: a mod .zip made to do so could write files outside the mods folder when installed from the Mods tab  
+- Voices and other sounds could cut out right after they started when the graphics were slow, mostly on phones  
 - Mods install from a .zip that has them in a folder  
 - On Windows with display scaling (4K TVs), the picture could be cut off  
 - On Windows, the game could close at launch from a folder with special characters in its name  

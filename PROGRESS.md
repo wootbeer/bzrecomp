@@ -205,10 +205,20 @@ leave the game's own behaviour, look and balance alone.
   DPI on Windows, a check for `assets/`, crash reports for `abort()` and stack
   overflows, none once quitting has started, and a crash log folder path that
   can't throw. Tested on Linux only: `--help`, missing assets, abort and
-  segfault reports, a clean quit. The Windows parts and the lost-device message
-  aren't tested. CPU use was measured in the launcher and at the start of the
+  segfault reports, a clean quit. The Windows build runs; its new messages and the
+  lost-device one aren't tested. CPU use was measured in the launcher and at the start of the
   game: the game's own threads take a few percent of a core, so nothing there
   to speed up.
+- **Sounds cut off while drawing is slow** (`lib-patches/N64ModernRuntime/0004`),
+  reported as voices cutting out on Android. The game's audio dispatcher
+  (`func_8002A818`) yields a running graphics task and waits for its SP message
+  before it runs an audio task. ultramodern sent that message only when its
+  graphics thread got to the task, so with that thread behind, no audio was
+  made. It's now sent when the task is submitted. Reproduced on Linux by making
+  each screen update take 20 ms: sound in 2 of 15 seconds before, all 15 after.
+  Not confirmed on a phone. Ruled out: the audio microcode's vector code and the
+  sound library with the ROM's voices give the same output on arm64 (qemu, NDK
+  compiler) as on x86. `[BZ AUDIO] ran out of sound` in the log counts gaps.
 - **About tab** (`src/main/about.cpp`): a recompui custom tab (`create_tab`)
   with the version from `main.cpp`, the author with a button that opens
   their GitHub (`SDL_OpenURL`) and the README's credits. A bare file on the

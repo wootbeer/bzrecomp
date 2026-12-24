@@ -384,6 +384,18 @@ static void queue_samples(int16_t* audio_data, size_t sample_count) {
     std::lock_guard<std::mutex> lock(audio_mutex);
     const size_t bytes_per_ms = game_frequency * audio_channels * sizeof(float) / 1000;
     const size_t queued_bytes = SDL_GetQueuedAudioSize(audio_device);
+    // For Share log: how often the sound ran out, at most a line every 10 seconds.
+    static int ran_dry = 0;
+    static Uint32 last_report = SDL_GetTicks();
+    ran_dry += queued_bytes == 0;
+    if (SDL_GetTicks() - last_report >= 10000) {
+        if (ran_dry > 1) {
+            printf("[BZ AUDIO] ran out of sound %d times in %u ms\n", ran_dry, SDL_GetTicks() - last_report);
+            fflush(stdout);
+        }
+        ran_dry = 0;
+        last_report = SDL_GetTicks();
+    }
     if (queued_bytes > audio_hard_cap_ms * bytes_per_ms) {
         printf("[BZ AUDIO] %zu ms queued, resyncing\n", queued_bytes / bytes_per_ms);
         fflush(stdout);
