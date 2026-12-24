@@ -4,6 +4,8 @@
   
 ### Fixed  
 - RT64 texture packs (.rtz) now load. They could be installed from the Mods tab, but never showed up in the list  
+- Security: a mod .zip made to do so could write files outside the mods folder when installed from the Mods tab  
+- Mods install from a .zip that has them in a folder  
   
 ## [0.1.3 Beta] - 2026-12-11  
   

@@ -1,0 +1,69 @@
+The mod installer stays in the mods folder (after millianhero's 0033).
+
+--- a/recompui/src/composites/ui_mod_installer.cpp
++++ b/recompui/src/composites/ui_mod_installer.cpp
+@@ -1,5 +1,8 @@
+ #include "ui_mod_installer.h"
+ 
++#include <algorithm>
++#include <string_view>
++
+ #include "librecomp/mods.hpp"
+ 
+ namespace recompui {
+@@ -99,6 +102,31 @@
+         result.pending_installations.emplace_back(installation);
+     }
+ 
++    // Whether two paths in the mods folder are the same file. Upper and lower case count as the same, as they do
++    // on Windows.
++    static bool is_same_mod_file(const std::filesystem::path &a, const std::filesystem::path &b) {
++        const std::u8string a_name = a.filename().u8string();
++        const std::u8string b_name = b.filename().u8string();
++        auto lower = [](char8_t c) { return ((c >= u8'A') && (c <= u8'Z')) ? char8_t(c + (u8'a' - u8'A')) : c; };
++        return std::equal(a_name.begin(), a_name.end(), b_name.begin(), b_name.end(),
++            [&](char8_t x, char8_t y) { return lower(x) == lower(y); });
++    }
++
++    // Whether this installation already writes that file.
++    static bool is_pending(const ModInstaller::Result &result, const std::filesystem::path &path) {
++        for (const ModInstaller::Installation &installation : result.pending_installations) {
++            if (is_same_mod_file(installation.mod_file, path)) {
++                return true;
++            }
++            for (const std::filesystem::path &additional_file : installation.additional_files) {
++                if (is_same_mod_file(additional_file, path)) {
++                    return true;
++                }
++            }
++        }
++        return false;
++    }
++
+     void start_package_mod_installation(const std::filesystem::path &path, recomp::mods::ZipModFileHandle &file_handle, std::function<void(std::filesystem::path, size_t, size_t)> progress_callback, ModInstaller::Result &result) {
+         std::error_code ec;
+         char filename[1024];
+@@ -114,7 +142,22 @@
+                 continue;
+             }
+ 
+-            std::filesystem::path target_path = mods_directory / std::u8string_view((const char8_t *)(filename));
++            // Only the name is used, never the folders before it: a name such as "../../x.dll" would be written
++            // outside the mods folder. This also installs mods from a zip that has them in a folder.
++            const std::string_view entry_path(filename);
++            const std::string_view entry_name = entry_path.substr(entry_path.find_last_of("/\\:") + 1);
++            if (entry_name.empty() || entry_name.starts_with("._")) {
++                continue; // A folder, or macOS's extra data about a file.
++            }
++
++            std::filesystem::path target_path = mods_directory / std::u8string_view((const char8_t *)(entry_name.data()), entry_name.size());
++            const bool is_mod_file = (target_path.extension() == ".rtz") || (target_path.extension() == ".nrm") || is_dynamic_lib(target_path);
++            if (is_mod_file && (is_pending(result, target_path) || std::any_of(dynamic_lib_files.begin(), dynamic_lib_files.end(),
++                [&](const std::filesystem::path &file) { return is_same_mod_file(file, target_path); }))) {
++                result.error_messages.emplace_back(std::string(entry_name) + " is there more than once.");
++                continue;
++            }
++
+             if ((target_path.extension() == ".rtz") || (target_path.extension() == ".nrm")) {
+                 found_mod = true;
+                 ModInstaller::Installation installation;

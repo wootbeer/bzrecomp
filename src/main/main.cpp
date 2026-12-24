@@ -553,7 +553,7 @@ int main(int argc, char** argv) {
     register_bz_overlays();
     bz::apply_theme();
 
-    NFD_Init();
+    const bool nfd_started = NFD_Init() == NFD_OKAY; // NFD_Quit() can abort if it failed
 
     recompui::programconfig::set_program_name(program_name);
     recompui::programconfig::set_program_id(program_id);
@@ -613,7 +613,9 @@ int main(int argc, char** argv) {
     // what's given here wins for this launch.
     std::vector<std::string> start_args;
     if (!bz::cli::apply(argc, argv, start_args)) {
-        NFD_Quit();
+        if (nfd_started) {
+            NFD_Quit();
+        }
         fflush(stdout);
         fflush(stderr);
         std::_Exit(EXIT_SUCCESS);
@@ -699,7 +701,9 @@ int main(int argc, char** argv) {
         .message_queue_control = {}, // the runtime's defaults
     });
 
-    NFD_Quit();
+    if (nfd_started) {
+        NFD_Quit();
+    }
 #if defined(__ANDROID__)
     // A quit, not a crash: no "closed unexpectedly" at the next start.
     bz::android::quitting();

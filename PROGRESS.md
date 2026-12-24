@@ -190,6 +190,16 @@ leave the game's own behaviour, look and balance alone.
   textures inside an .nrm. A plain .nrm (mod.json only) still loads. Not
   tested: Windows (the file name fix matters only there), Android, the Install
   Mods file picker, an .nrm with code, a real texture pack.
+- **Mod installer stays in the mods folder** (`lib-patches/RecompFrontend/0011`,
+  after millianhero's 0033). It joined a zip entry's whole name to the mods
+  folder, so `../../x.dll` was written outside it. Now only the name after the
+  last `/`, `\` or `:` counts; folders and `._` files are skipped, and a second
+  entry with the same name (ignoring case, for Windows) is refused. Checked by
+  running the real installer code, old and new, on made-up zips on Linux; not
+  through the Install Mods file picker, nor on Windows or Android.
+- **nfd quits only if it started** (`lib-patches/rt64/0028` and `main.cpp`).
+  `NFD_Quit()` aborts without D-Bus in nfd's portal backend. Our Linux build
+  uses the GTK one, where it does nothing, so no build of ours did this.
 - **About tab** (`src/main/about.cpp`): a recompui custom tab (`create_tab`)
   with the version from `main.cpp`, the author with a button that opens
   their GitHub (`SDL_OpenURL`) and the README's credits. A bare file on the
