@@ -25,7 +25,9 @@ N64 ROM.
 3. **`android/local.properties`** (Android Studio creates it with `sdk.dir`; it isn't
    committed). Add the desktop build folder, with forward slashes:
 
-       bz.hostToolsDir=C:/dev/bzrecomp/build
+       bz.hostToolsDir=C:/dev/bzrecomp/build/windows-release
+
+   That's the folder of the `windows-release` preset; without a preset it's `build`.
 
 ## Build and run
 
@@ -33,7 +35,8 @@ Open the `android/` folder in Android Studio, let the Gradle sync finish, pick t
 (USB debugging on), press **Run**. The debug build compiles the game optimised (with debug
 info), so the first build takes a while.
 
-From a terminal instead: `gradlew assembleDebug` in `android/` (the APK lands in
+From a terminal instead (it needs Java 17 or newer; Android Studio's own is in
+`C:\Program Files\Android\Android Studio\jbr`, set `JAVA_HOME` to it): `gradlew assembleDebug` in `android/` (the APK lands in
 `app/build/outputs/apk/debug/`). `gradlew assembleRelease` makes a release APK, signed when
 `android/keystore.properties` exists (see `keystore.properties.example`).
 

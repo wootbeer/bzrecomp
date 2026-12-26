@@ -2,7 +2,7 @@
   
 You will need the game file from a licensed copy in order to play it.  
   
-A native PC port of Battlezone: Rise of the Black Dogs, made by statically
+A native PC and Android port of Battlezone: Rise of the Black Dogs, made by statically
 recompiling the N64 game with [N64Recomp](https://github.com/N64Recomp/N64Recomp)
 and running it on [N64ModernRuntime](https://github.com/N64Recomp/N64ModernRuntime)
 with [RT64](https://github.com/rt64/rt64) for rendering.  
@@ -22,9 +22,10 @@ Made the same way as my [BattleTanx: Global Assault](https://github.com/wootbeer
 - Cheats tab (the game's own codes) and Hacks tab (GameShark codes)  
 - Local multiplayer for up to 4 players  
 - Controller Pak saves and Rumble Pak support  
-- Remappable controls, keyboard and gamepad  
+- Remappable controls, keyboard and gamepad, with most gamepads recognised without setup  
+- Touch controls on Android  
 - Portable by default, and command-line options for almost every setting  
-- Windows, Linux, Steam Deck and Android  
+- Windows, Linux, Steam Deck and Android (experimental)  
   
 ## Game Files  
 You need your own data files Battlezone - Rise of the Black Dogs (USA)  
@@ -54,7 +55,7 @@ Download the Linux build and run BattlezoneRecompiled-x86_64.AppImage (make it e
 On Steam Deck, in Desktop Mode, add the AppImage to Steam with "Add a Non-Steam Game", then play it from Gaming Mode.  
   
 ## Android  
-Experimental. It needs Android 9 or newer, 64-bit ARM and Vulkan (older Mali GPUs like the Mali-G52 can't run the renderer). Install the APK, start it and choose your ROM. There are on-screen touch controls, which hide while you use a gamepad; their size, opacity and aim direction are in Settings > Touch Controls. Uninstalling the app deletes its saves. If something goes wrong, long-press the app icon and tap Share log. To build it, see [android/README.md](android/README.md).  
+Experimental. It needs Android 9 or newer, 64-bit ARM and Vulkan (older Mali GPUs like the Mali-G52 can't run the renderer). Download the .apk from the [Releases page](https://github.com/wootbeer/bzrecomp/releases), install it (Android may ask you to allow installs from your browser or file manager), start it and choose your ROM. There are on-screen touch controls, which hide while you use a gamepad; their size, opacity and aim direction are in Settings > Touch Controls. Uninstalling the app deletes its saves. If something goes wrong, long-press the app icon and tap Share log. To build it, see [android/README.md](android/README.md).  
   
 ## Building  
 See [BUILDING.md](BUILDING.md).
