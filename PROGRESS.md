@@ -216,7 +216,7 @@ leave the game's own behaviour, look and balance alone.
   graphics thread got to the task, so with that thread behind, no audio was
   made. It's now sent when the task is submitted. Reproduced on Linux by making
   each screen update take 20 ms: sound in 2 of 15 seconds before, all 15 after.
-  Not confirmed on a phone. Ruled out: the audio microcode's vector code and the
+  Confirmed fixed on a phone. Ruled out: the audio microcode's vector code and the
   sound library with the ROM's voices give the same output on arm64 (qemu, NDK
   compiler) as on x86. `[BZ AUDIO] ran out of sound` in the log counts gaps.
 - **About tab** (`src/main/about.cpp`): a recompui custom tab (`create_tab`)
